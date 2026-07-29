@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Privateer">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Privateer</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0f1117;
+    color: #e8eaed;
+    min-height: 100vh;
+    min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  .header {
+    background: #1a1d27;
+    padding: 14px 16px;
+    padding-top: calc(14px + env(safe-area-inset-top));
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    border-bottom: 1px solid #242836;
+  }
+  .header img { width: 32px; height: 32px; }
+  .header h1 { font-size: 20px; font-weight: 700; }
+  .header-sub { font-size: 11px; color: #6b7280; margin-left: auto; }
+  .content { padding: 16px; max-width: 600px; margin: 0 auto; }
+  .card {
+    background: #1a1d27;
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .card-label { font-size: 13px; font-weight: 600; color: #9aa0b0; margin-bottom: 10px; }
+  .url-row { display: flex; gap: 8px; }
+  .url-input {
+    flex: 1;
+    background: #242836;
+    border: 1px solid #2d3145;
+    border-radius: 12px;
+    padding: 12px 14px;
+    color: #e8eaed;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .url-input:focus { border-color: #3b82f6; }
+  .url-input::placeholder { color: #4b5563; }
+  .paste-btn, .go-btn {
+    border: none;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-appearance: none;
+    touch-action: manipulation;
+  }
+  .paste-btn { background: #242836; color: #e8eaed; }
+  .paste-btn:active { background: #2d3145; }
+  .go-btn { background: #3b82f6; color: white; min-width: 50px; }
+  .go-btn:active { background: #2563eb; }
+  .go-btn:disabled { background: #1e3a5f; color: #6b7280; }
+  .platform-badge { margin-top: 8px; font-size: 12px; color: #3b82f6; min-height: 18px; }
+  .options-grid { display: flex; gap: 8px; flex-wrap: wrap; }
+  .opt-btn {
+    flex: 1; min-width: 58px;
+    background: #242836;
+    border: 2px solid #2d3145;
+    border-radius: 10px;
+    padding: 10px 6px;
+    color: #9aa0b0;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+    -webkit-appearance: none;
+    touch-action: manipulation;
+    transition: all 0.15s;
+  }
+  .opt-btn.active {
+    border-color: #3b82f6;
+    color: #3b82f6;
+    background: rgba(59, 130, 246, 0.1);
+  }
+  .opt-btn:active { transform: scale(0.96); }
+  .download-btn {
+    width: 100%;
+    background: #22c55e;
+    border: none;
+    border-radius: 14px;
+    padding: 16px;
+    font-size: 17px;
+    font-weight: 700;
+    color: white;
+    cursor: pointer;
+    -webkit-appearance: none;
+    touch-action: manipulation;
+    transition: background 0.2s;
+  }
+  .download-btn:active { background: #16a34a; }
+  .download-btn:disabled { background: #1a3d2a; color: #6b7280; }
+  .download-btn.loading { background: #1e3a5f; }
+  .status-box {
+    background: #1a1d27;
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-top: 12px;
+    display: none;
+  }
+  .status-box.visible { display: block; }
+  .status-text { font-size: 14px; color: #9aa0b0; word-break: break-all; }
+  .status-text.error { color: #ef4444; }
+  .status-text.success { color: #22c55e; }
+  .status-text.working { color: #3b82f6; }
+  .progress-wrap {
+    height: 4px; background: #242836;
+    border-radius: 2px; margin-top: 10px;
+    overflow: hidden; display: none;
+  }
+  .progress-wrap.visible { display: block; }
+  .progress-bar {
+    height: 100%; background: #3b82f6;
+    border-radius: 2px; width: 0%;
+    transition: width 0.3s;
+  }
+  .service-note {
+    font-size: 11px; color: #4b5563;
+    margin-top: 12px; line-height: 1.5;
+    text-align: center;
+  }
+  .history-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid #242836;
+    cursor: pointer;
+  }
+  .history-item:last-child { border-bottom: none; }
+  .history-icon { font-size: 20px; }
+  .history-info { flex: 1; min-width: 0; }
+  .history-name {
+    font-size: 13px; color: #e8eaed;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .history-time { font-size: 11px; color: #6b7280; }
+  .history-empty { text-align: center; color: #4b5563; font-size: 13px; padding: 20px; }
+  .tab-bar {
+    display: flex;
+    background: #1a1d27;
+    border-top: 1px solid #242836;
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    z-index: 100;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tab {
+    flex: 1;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 10px 0 8px;
+    color: #6b7280;
+    font-size: 11px;
+    cursor: pointer;
+    border: none; background: none;
+    -webkit-appearance: none;
+    touch-action: manipulation;
+    transition: color 0.2s;
+  }
+  .tab.active { color: #3b82f6; }
+  .tab-icon { font-size: 22px; margin-bottom: 2px; }
+  .page { display: none; padding-bottom: 80px; }
+  .page.active { display: block; }
+  .setting-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 0;
+    border-bottom: 1px solid #242836;
+  }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-label { font-size: 14px; color: #e8eaed; }
+  .setting-desc { font-size: 11px; color: #6b7280; margin-top: 2px; }
+  .toggle {
+    width: 48px; height: 28px;
+    background: #2d3145;
+    border-radius: 14px;
+    position: relative;
+    cursor: pointer;
+    border: none;
+    -webkit-appearance: none;
+    touch-action: manipulation;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+  .toggle.on { background: #3b82f6; }
+  .toggle::after {
+    content: '';
+    width: 22px; height: 22px;
+    background: white;
+    border-radius: 11px;
+    position: absolute;
+    top: 3px; left: 3px;
+    transition: transform 0.2s;
+  }
+  .toggle.on::after { transform: translateX(20px); }
+  .tip-card {
+    background: rgba(59, 130, 246, 0.08);
+    border: 1px solid rgba(59, 130, 246, 0.2);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+  }
+  .tip-title { font-size: 13px; font-weight: 600; color: #3b82f6; margin-bottom: 4px; }
+  .tip-body { font-size: 12px; color: #9aa0b0; line-height: 1.5; }
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2d3145; border-radius: 2px; }
+  input, select, textarea { font-size: 16px !important; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <img src="icon-192.png" alt="Privateer" width="32" height="32">
+  <h1>Privateer</h1>
+  <span class="header-sub">Mobile</span>
+</div>
+
+<!-- ═══ Download Page ═══ -->
+<div class="page active" id="page-download">
+  <div class="content">
+    <div class="card">
+      <div class="card-label">Paste URL</div>
+      <div class="url-row">
+        <input type="url" class="url-input" id="urlInput"
+               placeholder="https://youtube.com/watch?v=..."
+               autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="paste-btn" id="pasteBtn">Paste</button>
+        <button class="go-btn" id="goBtn">Go</button>
+      </div>
+      <div class="platform-badge" id="platformBadge"></div>
+    </div>
+    <div class="card">
+      <div class="card-label">Format</div>
+      <div class="options-grid" id="formatGrid">
+        <button class="opt-btn active" data-val="mp4">MP4</button>
+        <button class="opt-btn" data-val="mp3">MP3</button>
+        <button class="opt-btn" data-val="webm">WebM</button>
+        <button class="opt-btn" data-val="wav">WAV</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label">Quality</div>
+      <div class="options-grid" id="qualityGrid">
+        <button class="opt-btn active" data-val="best">Best</button>
+        <button class="opt-btn" data-val="1080">1080p</button>
+        <button class="opt-btn" data-val="720">720p</button>
+        <button class="opt-btn" data-val="audio">Audio</button>
+      </div>
+    </div>
+    <button class="download-btn" id="downloadBtn">Download</button>
+    <div class="status-box" id="statusBox">
+      <div class="status-text" id="statusText"></div>
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+    </div>
+    <div class="service-note">
+      Downloads powered by public services. Some sites may have limited support.<br>
+      For 80+ platforms + editing, use Privateer on PC.
+    </div>
+  </div>
+</div>
+
+<!-- ═══ History Page ═══ -->
+<div class="page" id="page-history">
+  <div class="content">
+    <div class="card">
+      <div class="card-label">Download History</div>
+      <div id="historyList"><div class="history-empty">No downloads yet</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Settings Page ═══ -->
+<div class="page" id="page-settings">
+  <div class="content">
+    <div class="card">
+      <div class="card-label">Preferences</div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Auto-detect platform</div>
+          <div class="setting-desc">Show platform name when pasting URLs</div>
+        </div>
+        <button class="toggle on" id="toggleAutoDetect" onclick="toggleSetting(this)"></button>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Save history</div>
+          <div class="setting-desc">Keep a log of downloaded files</div>
+        </div>
+        <button class="toggle on" id="toggleHistory" onclick="toggleSetting(this)"></button>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Vibrate on complete</div>
+          <div class="setting-desc">Phone vibrates when download finishes</div>
+        </div>
+        <button class="toggle on" id="toggleVibrate" onclick="toggleSetting(this)"></button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label">Tips</div>
+      <div class="tip-card">
+        <div class="tip-title">Best experience</div>
+        <div class="tip-body">For YouTube, TikTok, and Instagram, the app uses public download services. Results may vary by platform and region.</div>
+      </div>
+      <div class="tip-card">
+        <div class="tip-title">Direct links</div>
+        <div class="tip-body">If you have a direct link to a video or audio file (ending in .mp4, .mp3, etc.), it downloads directly without any service.</div>
+      </div>
+      <div class="tip-card">
+        <div class="tip-title">Desktop version</div>
+        <div class="tip-body">For 80+ platform support and local file editing, use Privateer on your PC with yt-dlp and ffmpeg.</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label">About</div>
+      <div style="text-align:center; padding: 10px 0;">
+        <img src="icon-192.png" alt="" width="64" height="64" style="border-radius: 16px; margin-bottom: 8px;">
+        <div style="font-size: 18px; font-weight: 700;">Privateer Mobile</div>
+        <div style="font-size: 12px; color: #6b7280; margin-top: 4px;">v1.0.0</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tab Bar -->
+<div class="tab-bar">
+  <button class="tab active" data-page="download">
+    <span class="tab-icon">&#11015;</span>Download
+  </button>
+  <button class="tab" data-page="history">
+    <span class="tab-icon">&#128196;</span>History
+  </button>
+  <button class="tab" data-page="settings">
+    <span class="tab-icon">&#9881;</span>Settings
+  </button>
+</div>
+
+<script>
+// Register Service Worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// ═══ Platform Detection ═══
+const PLATFORMS = {
+  'youtube.com': 'YouTube', 'youtu.be': 'YouTube',
+  'tiktok.com': 'TikTok', 'vm.tiktok.com': 'TikTok',
+  'instagram.com': 'Instagram',
+  'facebook.com': 'Facebook', 'fb.watch': 'Facebook',
+  'twitter.com': 'Twitter/X', 'x.com': 'Twitter/X',
+  'reddit.com': 'Reddit', 'v.redd.it': 'Reddit',
+  'vimeo.com': 'Vimeo', 'dailymotion.com': 'Dailymotion',
+  'twitch.tv': 'Twitch', 'kick.com': 'Kick',
+  'rumble.com': 'Rumble', 'soundcloud.com': 'SoundCloud',
+  'spotify.com': 'Spotify', 'open.spotify.com': 'Spotify',
+  'bilibili.com': 'Bilibili', 'threads.net': 'Threads',
+  'snapchat.com': 'Snapchat', 'pinterest.com': 'Pinterest',
+  'imgur.com': 'Imgur', 'streamable.com': 'Streamable',
+  'odysee.com': 'Odysee', 'bitchute.com': 'BitChute',
+  'bandcamp.com': 'Bandcamp', 'mixcloud.com': 'Mixcloud',
+  'bluesky.app': 'Bluesky', 'bsky.app': 'Bluesky',
+  't.me': 'Telegram', 'telegram.org': 'Telegram',
+};
+
+// ═══ State ═══
+let selectedFormat = 'mp4';
+let selectedQuality = 'best';
+let history = JSON.parse(localStorage.getItem('privateer_history') || '[]');
+
+// ═══ DOM ═══
+const urlInput = document.getElementById('urlInput');
+const pasteBtn = document.getElementById('pasteBtn');
+const goBtn = document.getElementById('goBtn');
+const downloadBtn = document.getElementById('downloadBtn');
+const platformBadge = document.getElementById('platformBadge');
+const statusBox = document.getElementById('statusBox');
+const statusText = document.getElementById('statusText');
+const progressWrap = document.getElementById('progressWrap');
+const progressBar = document.getElementById('progressBar');
+const historyList = document.getElementById('historyList');
+
+// ═══ Tabs ═══
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('page-' + tab.dataset.page).classList.add('active');
+  });
+});
+
+// ═══ Option Grids ═══
+function setupGrid(id, callback) {
+  document.getElementById(id).addEventListener('click', e => {
+    const btn = e.target.closest('.opt-btn');
+    if (!btn) return;
+    document.querySelectorAll('#' + id + ' .opt-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    callback(btn.dataset.val);
+  });
+}
+setupGrid('formatGrid', v => selectedFormat = v);
+setupGrid('qualityGrid', v => selectedQuality = v);
+
+// ═══ Platform Detection ═══
+urlInput.addEventListener('input', () => {
+  const url = urlInput.value.trim().toLowerCase();
+  let found = '';
+  if (document.getElementById('toggleAutoDetect').classList.contains('on')) {
+    for (const [domain, name] of Object.entries(PLATFORMS)) {
+      if (url.includes(domain)) { found = name; break; }
+    }
+  }
+  platformBadge.textContent = found ? 'Detected: ' + found : '';
+});
+
+// ═══ Paste ═══
+pasteBtn.addEventListener('click', async () => {
+  try {
+    const text = await navigator.clipboard.readText();
+    urlInput.value = text.trim();
+    urlInput.dispatchEvent(new Event('input'));
+  } catch {
+    showStatus('Tap the input field and paste manually', 'error');
+  }
+});
+
+// ═══ Download Trigger ═══
+urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') doDownload(); });
+goBtn.addEventListener('click', doDownload);
+downloadBtn.addEventListener('click', doDownload);
+
+// ═══ Toggle ═══
+function toggleSetting(btn) { btn.classList.toggle('on'); }
+
+// ═══ Status ═══
+function showStatus(msg, type = '') {
+  statusBox.classList.add('visible');
+  statusText.textContent = msg;
+  statusText.className = 'status-text ' + type;
+}
+function hideStatus() { statusBox.classList.remove('visible'); progressWrap.classList.remove('visible'); }
+function showProgress(pct) { progressWrap.classList.add('visible'); progressBar.style.width = pct + '%'; }
+
+// ═══ Download Logic ═══
+async function doDownload() {
+  const url = urlInput.value.trim();
+  if (!url) { showStatus('Please enter a URL', 'error'); return; }
+
+  if (isDirectLink(url)) { downloadDirect(url); return; }
+
+  downloadBtn.disabled = true;
+  downloadBtn.textContent = 'Processing...';
+  downloadBtn.classList.add('loading');
+  showStatus('Finding download link...', 'working');
+  showProgress(30);
+
+  try {
+    const result = await tryCobalt(url);
+    if (result) {
+      showProgress(80);
+      showStatus('Starting download...', 'working');
+      if (typeof result === 'string' && result.startsWith('http')) {
+        triggerDownload(result, guessFilename(url));
+        showProgress(100);
+        showStatus('Download started!', 'success');
+        addToHistory(url);
+      } else {
+        showStatus(String(result), 'error');
+      }
+    } else {
+      showProgress(100);
+      openFallbackService(url);
+      addToHistory(url);
+    }
+  } catch (err) {
+    showStatus('Error: ' + err.message, 'error');
+  } finally {
+    downloadBtn.disabled = false;
+    downloadBtn.textContent = 'Download';
+    downloadBtn.classList.remove('loading');
+  }
+}
+
+// ═══ Cobalt API ═══
+async function tryCobalt(url) {
+  const instances = [
+    'https://cobalt-api.kwiatekmiki.com',
+    'https://api.cobalt.tools',
+  ];
+  const isAudio = selectedFormat === 'mp3' || selectedFormat === 'wav';
+  const body = {
+    url: url,
+    vCodec: 'h264',
+    vQuality: selectedQuality === 'best' ? '1080' : selectedQuality === 'audio' ? '720' : selectedQuality,
+    aFormat: selectedFormat === 'mp3' ? 'mp3' : 'best',
+    isAudioOnly: isAudio,
+    filenamePattern: 'basic',
+  };
+  for (const instance of instances) {
+    try {
+      const resp = await fetch(instance + '/api/json', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.status === 'error' || data.status === 'rate-limit') continue;
+        if (data.url) return data.url;
+        if (data.picker && data.picker.length > 0) return data.picker[0].url;
+      }
+    } catch { continue; }
+  }
+  return null;
+}
+
+// ═══ Helpers ═══
+function isDirectLink(url) {
+  const exts = ['.mp4', '.mp3', '.webm', '.wav', '.m4a', '.ogg', '.avi', '.mkv', '.mov', '.flv', '.aac', '.flac'];
+  const lower = url.toLowerCase().split('?')[0];
+  return exts.some(ext => lower.endsWith(ext));
+}
+
+function downloadDirect(url) {
+  showStatus('Downloading directly...', 'working');
+  showProgress(50);
+  triggerDownload(url, guessFilename(url));
+  showProgress(100);
+  showStatus('Download started!', 'success');
+  addToHistory(url);
+}
+
+function triggerDownload(url, filename) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename || '';
+  a.target = '_blank';
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  if (document.getElementById('toggleVibrate').classList.contains('on') && navigator.vibrate) {
+    navigator.vibrate(200);
+  }
+}
+
+function openFallbackService(url) {
+  window.open('https://cobalt.tools/#url=' + encodeURIComponent(url), '_blank');
+  showStatus('Opened cobalt.tools for manual download', 'working');
+}
+
+function guessFilename(url) {
+  try {
+    const path = new URL(url).pathname.split('/').filter(Boolean);
+    const last = path[path.length - 1] || 'download';
+    return last.includes('.') ? last : last + '.' + selectedFormat;
+  } catch { return 'download.' + selectedFormat; }
+}
+
+// ═══ History ═══
+function addToHistory(url) {
+  if (!document.getElementById('toggleHistory').classList.contains('on')) return;
+  history.unshift({
+    url, platform: detectPlatformName(url),
+    format: selectedFormat, time: new Date().toLocaleString(),
+  });
+  if (history.length > 50) history = history.slice(0, 50);
+  localStorage.setItem('privateer_history', JSON.stringify(history));
+  renderHistory();
+}
+
+function detectPlatformName(url) {
+  const lower = url.toLowerCase();
+  for (const [domain, name] of Object.entries(PLATFORMS)) {
+    if (lower.includes(domain)) return name;
+  }
+  return 'Direct link';
+}
+
+function renderHistory() {
+  if (history.length === 0) {
+    historyList.innerHTML = '<div class="history-empty">No downloads yet</div>';
+    return;
+  }
+  historyList.innerHTML = history.map((item, i) => `
+    <div class="history-item" onclick="reuseUrl(${i})">
+      <span class="history-icon">${getIcon(item.platform)}</span>
+      <div class="history-info">
+        <div class="history-name">${esc(item.platform)}</div>
+        <div class="history-time">${item.format.toUpperCase()} &bull; ${item.time}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function reuseUrl(i) {
+  urlInput.value = history[i].url;
+  urlInput.dispatchEvent(new Event('input'));
+  document.querySelectorAll('.tab')[0].click();
+  showStatus('URL loaded from history', 'success');
+}
+
+function getIcon(p) {
+  const m = {
+    'YouTube': '&#127909;', 'TikTok': '&#127925;', 'Instagram': '&#128247;',
+    'Facebook': '&#128101;', 'Twitter/X': '&#128172;', 'Reddit': '&#129301;',
+    'SoundCloud': '&#9835;', 'Spotify': '&#127925;', 'Direct link': '&#128190;',
+  };
+  return m[p] || '&#127760;';
+}
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+renderHistory();
+</script>
+</body>
+</html>
